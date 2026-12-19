@@ -343,6 +343,7 @@ class CMake:
                         filename  = filename,
                         checksum  = checksum,
                         localpath = path,
+                        type      = 'cpack',
                     )
                 )
 

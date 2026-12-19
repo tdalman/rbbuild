@@ -28,6 +28,8 @@ class Component:
     localpath: Path = field(default=None, repr=False, compare=False, hash=False)
     build_only: bool = field(default=False, repr=False, compare=False, hash=False)
     traverse: bool = field(default=True, repr=False, compare=False, hash=False)
+    # How the component was packaged: archive, plain, python, docker, or cpack
+    type: Optional[str] = field(default=None, repr=False, compare=False, hash=False)
 
 
     def __hash__(self) -> int:
