@@ -75,8 +75,10 @@ class PromoteMain:
                             term.info(f'Promoting [{term.magenta(str(n))}] {term.bright_white(qpkg)} {term.cyan(src_name)} \u2192 {term.cyan(dst_ch.name)} (dry run)')
                     continue
 
-                # Dependencies are not installed on hosts of install channels
-                transitive = op_mode.transitive and not any(ch.is_install for ch in channel_map.values())
+                # Dependencies are not installed on hosts of install channels,
+                # and the SBOM of a package contains its dependencies
+                transitive = op_mode.transitive and not any(
+                    ch.is_install or ch.is_sbom is True for ch in channel_map.values())
                 result = resolver.run({repr(pkg): pkg}, transitive=transitive)
                 if result.problems:
                     raise LookupError('\n'.join(result.problems))
@@ -188,6 +190,9 @@ class PromoteMain:
                 if channel.is_index:
                     raise RuntimeError(f'Channel {channel.name} is a package index: only '
                                        'rbbuild --publish can use it')
+            if source_channel.is_sbom and not target_channel.is_sbom:
+                raise RuntimeError(f'Channel {chin} is an SBOM channel: it can only be promoted '
+                                   'into other SBOM channels')
             if target_channel.is_install and args.all_packages:
                 raise RuntimeError(f'Install channel {chout}: --all-packages is not supported')
 

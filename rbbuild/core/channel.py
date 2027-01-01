@@ -17,6 +17,9 @@ from rbbuild.container.config_keys import boolean_option
 # They are sinks: they can be published or promoted to, but never read.
 INSTALL_TYPE = 'install'
 
+# Channels of this type contain the SBOMs of packages instead of the packages
+SBOM_TYPE = 'sbom'
+
 # Built-in channel for entries with pkg:pypi
 PYTHON_INDEX = 'python-index'
 
@@ -64,8 +67,15 @@ def _is_index(channels_config: dict, chname: str) -> bool:
     return (channels_config.get(chname) or {}).get('package_index') is True
 
 
+def is_sbom_channel(channels_config: dict, chname: str) -> bool:
+    return (channels_config.get(chname) or {}).get('type') == SBOM_TYPE
+
+
+# Dependencies are not searched in these channels, and they do not determine
+# the version
 def _is_sink(channels_config: dict, chname: str) -> bool:
-    return _is_install(channels_config, chname) or _is_index(channels_config, chname)
+    return (_is_install(channels_config, chname) or _is_index(channels_config, chname)
+            or is_sbom_channel(channels_config, chname))
 
 
 def _selected_names(selection: Optional[str], channels_config: dict, source_path: str) -> List[str]:
@@ -135,8 +145,8 @@ class Channel:
         #
         # Dependencies are resolved from the first repository channel of the
         # selection ("a,b", else the channel whose "branch_pattern" matches
-        # the project branch), else from "default_channel". Install channels
-        # and package indexes are skipped: they cannot be read.
+        # the project branch), else from "default_channel". Install channels,
+        # package indexes, and SBOM channels are skipped.
         if for_dependencies:
             candidates = _selected_names(name, channels_config, source_path)
             name = next((n for n in candidates if not _is_sink(channels_config, n)), None)
@@ -171,6 +181,11 @@ class Channel:
     @property
     def is_install(self) -> bool:
         return self.type == INSTALL_TYPE
+
+
+    @property
+    def is_sbom(self) -> bool:
+        return self.type == SBOM_TYPE
 
 
     @property

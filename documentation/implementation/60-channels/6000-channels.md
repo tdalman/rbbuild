@@ -266,6 +266,44 @@ SPDX-License-Identifier: MIT
     which versions exist.
 
 
+## SBOM channels
+
+* Tickets: [#43](https://github.com/boschglobal/rbbuild/issues/43)
+* Specification: [SPEC-6301](../../specification/63-sbom-channels/6300-sbom-channels.md) to [SPEC-6314](../../specification/63-sbom-channels/6300-sbom-channels.md)
+* Why: the vulnerabilities of released products become known later. A service
+  that monitors them needs their SBOMs.
+* How:
+  * The type of the channel names the content, and the remote service implements
+    the operations. So another service can replace Dependency-Track, or be used
+    in addition, also as a plugin.
+  * The service is a normal `Repository`. It declares that it supports SBOM
+    channels, because other services would store an SBOM like a package.
+  * `promote` and the permission `upload` ask `list_manifest_names()` which
+    versions exist, like for packages. Dependency-Track has no manifests, so the
+    names are made from its projects.
+  * The toolchain is part of the version of a project, not of its name, so that
+    Dependency-Track shows all builds of a package together.
+  * SBOMs are downloaded and installed again in each run, as they can be
+    replaced in the same version.
+  * No part of `rbbuild` uses the web interface of Dependency-Track.
+
+
+## Requests to Dependency-Track
+
+* Tickets: [#43](https://github.com/boschglobal/rbbuild/issues/43)
+* Specification: [SPEC-6303](../../specification/63-sbom-channels/6300-sbom-channels.md), [SPEC-6311](../../specification/63-sbom-channels/6300-sbom-channels.md), [SPEC-6314](../../specification/63-sbom-channels/6300-sbom-channels.md)
+* Why: an API key belongs to a team or a service account, and has only some
+  permissions.
+* How:
+  * The check before publishing asks for the state of an unknown token. Every
+    valid API key may do this. `/team/self` refuses the keys of service accounts.
+  * An upload is accepted before it is processed. Its token tells whether the
+    processing failed.
+  * rbbuild does not set the teams of a project. Dependency-Track assigns the
+    first team of the account, which is enough if an account uploads for one
+    group of products.
+
+
 ## Channel prefix and selected channel
 
 * Tickets: [#43](https://github.com/boschglobal/rbbuild/issues/43)

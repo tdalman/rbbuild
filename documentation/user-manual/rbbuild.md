@@ -108,7 +108,8 @@ the order listed below:
   branch, else to the default channel, and to the channels in its `publish-also`
   entry (see [Channels](repository-services.md#channels)). `-C a,b` selects several
   channels. Packages are published complete; install channels install the
-  components that fit them, see [Install channels](repository-services.md#install-channels).
+  components that fit them, see [Install channels](repository-services.md#install-channels),
+  and SBOM channels get the SBOM, see [SBOM channels](repository-services.md#sbom-channels).
   On a version conflict, a 5th version digit is appended/incremented and
   publish is retried automatically.
 

@@ -40,3 +40,9 @@ SPDX-License-Identifier: MIT
 * [REQ-0611] Documents, e.g., HTML, shall be publishable on a web server.
 * [REQ-0612] Python packages shall be publishable on PyPI and on other Python
   package indexes.
+* [REQ-0613] The SBOMs of product versions shall be manageable in services
+  for SBOMs, e.g., Dependency-Track, which monitors their components for
+  vulnerabilities that become known later. This includes the SBOMs of published
+  packages and of third-party suppliers. They shall be uploadable, listable,
+  downloadable, e.g., to compare them, and removable when a product is
+  discontinued. Further service types shall be addable by plugins.

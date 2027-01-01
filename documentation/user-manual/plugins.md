@@ -36,10 +36,15 @@ mytype = 'mypackage.myrepo:MyRepository'
   receives the entries of `[service.<name>]` in the user configuration (e.g., `refresh-token`),
   which also contain `user` and `credentials`.
 * Optionally, the class attribute `display_name` is shown in the GUI.
+* A service that can have [SBOM channels](repository-services.md#sbom-channels) sets the class
+  attribute `supports_sbom_channels = True`. It gets the SBOMs with `upload_component()`, or, if it
+  overrides `upload_sboms()`, all files of a version at once. `list_manifest_names()` tells which
+  versions exist, as for other channels. `check()` is called before anything is published, and
+  raises an exception if the service cannot be used.
 * If a profile refers to a service type that no installed package provides, rbbuild
   reports that the service type is not available.
 * A plugin with the name of a built-in type (`artifactory`, `local_file_service`, `s3`,
-  `google_drive`, `ssh`, `url`) replaces the built-in type, e.g., to patch a service.
+  `google_drive`, `ssh`, `pypi`, `dependency-track`, `url`) replaces the built-in type, e.g., to patch a service.
 
 ### Minimal example
 

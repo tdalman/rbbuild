@@ -44,6 +44,9 @@ class Repository(RemoteService, metaclass=ABCMeta):
     # The manifests come from the server, not from the dependency itself
     has_remote_manifests = True
 
+    # True for services that can have channels of the type sbom
+    supports_sbom_channels = False
+
     # Only use the cache, set by RepositoryManager
     offline = False
 
@@ -146,6 +149,19 @@ class Repository(RemoteService, metaclass=ABCMeta):
     #
     # Common repository methods
     #
+
+    # Called for SBOM channels before anything is published. Raises if the
+    # service is not reachable or does not accept the credentials.
+    def check(self):
+        pass
+
+
+    # Uploads the files of a version to an SBOM channel
+    def upload_sboms(self, pkg: Package, components: List[Component]) -> Iterator[Component]:
+        for component in components:
+            self.upload_component(name=pkg.name, version=pkg.version, component=component)
+            yield component
+
 
     # True if copy() on this service can copy to a channel of the other
     # service. Services with more settings than the URL must override it.

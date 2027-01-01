@@ -11,7 +11,7 @@ import re
 from copy import copy
 from pathlib import Path
 from packaging.version import Version, InvalidVersion
-from typing import Callable, Iterator, Optional
+from typing import Callable, Iterator, List, Optional
 
 from rbbuild.container.config_keys import Options
 from rbbuild.core.channel import Channel
@@ -74,6 +74,8 @@ class RepositoryManager:
         self.target_toolchain = target_toolchain
         self.op_mode = op_mode
         self._refreshed = set() if op_mode.refresh_cache is True else None
+        # SBOMs can be replaced, so each run downloads them again
+        self._refreshed_sboms = set()
         self._cache_provider = cache_provider
         self._providers = providers
         self._services_config = services_config
@@ -117,6 +119,9 @@ class RepositoryManager:
         # plugins written without them keep working. Keys can be looked up
         # with dashes or underscores.
         cls = getattr(provider, 'cls', None)
+        if channel.is_sbom is True and getattr(cls, 'supports_sbom_channels', False) is not True:
+            raise SyntaxError(f'[profile.channels.{channel.name}]: a service of the type '
+                              f'{service_type} cannot have SBOM channels')
         parameters = inspect.signature(cls).parameters if isinstance(cls, type) else {}
         if 'options' in parameters:
             kwargs['options'] = Options(config)
@@ -124,9 +129,17 @@ class RepositoryManager:
             kwargs['user_options'] = Options(user)
 
         service = provider(**kwargs)
-        service.refreshed = self._refreshed
+        service.refreshed = self._refreshed_sboms if channel.is_sbom is True else self._refreshed
         service.offline = self.op_mode.offline is True and service.needs_connection
         return service
+
+
+    # Raises if an SBOM channel cannot be used
+    def check_sbom_channel(self, channel: Channel):
+        service = self.service(channel)
+        self._check_connection(service)
+        if self.op_mode.dry_run is not True:
+            service.check()
 
 
     # Uploads and deletions cannot use the cache instead of the server
@@ -237,6 +250,10 @@ class RepositoryManager:
                     raise SyntaxError(
                         f'[profile.channels.{channel.name}]: redirect-repos names the install channel {chname}, which cannot be read'
                     )
+                if ch.is_sbom is True:
+                    raise SyntaxError(
+                        f'[profile.channels.{channel.name}]: redirect-repos names the SBOM channel {chname}, which has no packages'
+                    )
                 if ch.is_index is True:
                     raise SyntaxError(
                         f'[profile.channels.{channel.name}]: redirect-repos names the package index {chname}, which cannot be read'
@@ -286,7 +303,8 @@ class RepositoryManager:
                 # Requested by caller to skip importing manifest data
                 pkg_out = Package(name=pkg.name, version=version)
             else:
-                if not toolchain and service.channel.type == 'rbbuild':
+                per_toolchain = service.channel.type in ('rbbuild', 'sbom')
+                if not toolchain and per_toolchain:
                     toolchain = self.target_toolchain
 
                 qpkg = copy(pkg)
@@ -296,7 +314,7 @@ class RepositoryManager:
                 pkg_out = service.find_package(qpkg)
 
                 # A package without toolchain is compatible with every toolchain
-                if not pkg_out and toolchain and service.channel.type == 'rbbuild':
+                if not pkg_out and toolchain and per_toolchain:
                     toolchain = None
                     qpkg.toolchain = None
                     pkg_out = service.find_package(qpkg)
@@ -414,6 +432,9 @@ class RepositoryManager:
         if pkg.channel.is_index is True:
             yield from service.publish(index_files(pkg))
             return
+        if pkg.channel.is_sbom is True:
+            yield from self._upload_sboms(service, pkg, pkg.components)
+            return
         all_components = [*pkg.components]
         if pkg.manifest:
             all_components.append(pkg.manifest)
@@ -424,6 +445,27 @@ class RepositoryManager:
                 component=component,
             )
             yield component
+
+
+    def _upload_sboms(self, service: Repository, pkg: Package, components: list) -> Iterator[Component]:
+        if self.op_mode.dry_run is True:
+            for component in components:
+                term.info(f'[{term.yellow("x")}] {component.filename} \u2192 {service.channel.name} ({term.cyan("dry run")})')
+            return
+        if service.channel.permissions not in ('overwrite', 'delete') and self._exists(service, pkg):
+            raise PermissionError(
+                f'No permission to replace the SBOM in {service.channel.name}: {pkg} exists')
+        yield from service.upload_sboms(pkg, components)
+
+
+    # True if the version exists for the toolchain of pkg
+    def _exists(self, service: Repository, pkg: Package) -> bool:
+        filename = service.manifest.make_filename(
+            name=pkg.name,
+            version=pkg.version,
+            toolchain=pkg.toolchain,
+        )
+        return filename in service.list_manifest_names(pkg.name, pkg.version)
 
 
     # Installs the components (with localpath) of pkg on the host of an
@@ -486,13 +528,15 @@ class RepositoryManager:
         dst_service = self.service(destination_channel)
         self._check_connection(dst_service)
 
-        manifest_filename = dst_service.manifest.make_filename(
-            name=pkg.name,
-            version=pkg.version,
-            toolchain=pkg.toolchain,
-        )
-        if manifest_filename in dst_service.list_manifest_names(pkg.name, pkg.version):
+        if self._exists(dst_service, pkg):
             term.info(f'[{term.yellow("skipped")}] {pkg} exists in {destination_channel.name}')
+            return
+
+        if destination_channel.is_sbom is True:
+            sboms = copy(pkg)
+            if pkg.channel.is_sbom is not True:
+                sboms.components = sbom_components(pkg)
+            yield from self._upload_sboms(dst_service, pkg, list(self.download(sboms)))
             return
 
         # Use server-side copy when the source service can copy to the
@@ -537,6 +581,11 @@ class RepositoryManager:
         pkg_dst.channel = destination_channel
         pkg_dst.url = dst_service.resource_url(pkg_dst)
         manifest_data = dst_service.manifest.from_package(pkg_dst)
+        manifest_filename = dst_service.manifest.make_filename(
+            name=pkg.name,
+            version=pkg.version,
+            toolchain=pkg.toolchain,
+        )
         manifest_tmp = dst_service.tmpdir / manifest_filename
         try:
             with open(manifest_tmp, 'w') as fd:
@@ -555,6 +604,14 @@ class RepositoryManager:
             yield manifest_comp
         finally:
             manifest_tmp.unlink(missing_ok=True)
+
+
+# The SBOM that rbbuild created for a package
+def sbom_components(pkg: Package) -> List[Component]:
+    components = [c for c in pkg.components if c.name == 'sbom']
+    if not components:
+        raise LookupError(f'{pkg} contains no SBOM')
+    return components
 
 
 def check_upload_permission(channel: Channel):

@@ -18,6 +18,7 @@ Packages are stored in repositories. rbbuild supports these repository service t
 | `google_drive` | Google Drive (My Drive, Shared Drive) | `rbbuild`, `plain` | `oauth2` | yes |
 | `ssh` | Folder on a host reached by SSH | `rbbuild`, `plain` | `none` (keys or agent of the SSH client) | yes (same host and user) |
 | `pypi` | PyPI and other Python package indexes, see [Package indexes](#package-indexes) | `pypi` | not used (token) | no |
+| `dependency-track` | Dependency-Track 5, see [SBOM channels](#sbom-channels) | `sbom` | not used (API key) | no |
 
 Three parts configure a repository:
 
@@ -45,7 +46,7 @@ A channel selects a location in a remote service. Its entries in `[profile.chann
 | `root-path` | (Optional) Path in the repository. Packages are stored in `<root-path>/<name>/<version>/` |
 | `redirect-repos` | (Optional, type `rbbuild`) Names of channels that are searched if a package is not found (reading). Install channels are not allowed. The redirect channels' own `redirect-repos` are not followed |
 | `publish-also` | (Optional) Names of channels that `rbbuild --publish` publishes to together with this channel (writing), e.g., an install channel of a staging host. Each gets the complete package. A channel listed here must not have `publish-also` itself. All repository channels of a publish must have the same `development` value |
-| `permissions` | (Optional) Highest operation that is allowed: `read`, `upload`, `overwrite`, or `delete` (default). Publishing, uploading, and promoting into the channel need at least `upload`, deleting needs `delete`. Currently, `overwrite` is handled like `upload` |
+| `permissions` | (Optional) Highest operation that is allowed: `read`, `upload`, `overwrite`, or `delete` (default). Publishing, uploading, and promoting into the channel need at least `upload`, deleting needs `delete`. `overwrite` only differs from `upload` for [install](#install-channels) and [SBOM channels](#sbom-channels) |
 | `publish` | (Optional) `false` disables `rbbuild --publish` and `rbbuild --upload` to the channel, unless `--force` is used. `promote` is not affected, e.g., for a release channel that only gets promoted packages. Default: true |
 | `development` | (Optional) `true` marks the channel for development packages, whose versions get a `.devN` suffix, see [Development versions](#development-versions). Default: false |
 | `branch-pattern` | (Optional) List of patterns, e.g., `['develop', 'release/*']`. If no channel is selected (`-C`, `RBB_CHANNEL`), the channel whose pattern matches the branch is selected, else the default channel. The branch is `BRANCH_NAME` (set by CI, also to the tag of tag builds), else the branch of the git checkout. At most one channel may match a branch |
@@ -62,6 +63,7 @@ The channel types are:
   service of the type `pypi`, a [package index](#package-indexes).
 * `install`: installs packages on a host instead of storing them, see
   [Install channels](#install-channels).
+* `sbom`: contains the SBOMs of packages, see [SBOM channels](#sbom-channels).
 * A type provided by a plugin package, see [Plugins](plugins.md).
 
 ### Authentication
@@ -504,6 +506,57 @@ remote-service = 'my-index'
 * Only `rbbuild --publish` and dependencies with a PackageURL, e.g., `pkg:pypi/jinja2
   channel=my-index`, can use the channel, see [Files from PyPI](rbbuild.toml.md#files-from-pypi).
   `pkq` and `promote` cannot.
+
+
+## SBOM channels
+
+A channel of the type `sbom` contains the SBOMs of packages instead of the packages, e.g., in
+[Dependency-Track](https://dependencytrack.org), which reports known vulnerabilities of their
+components. Add it to `publish-also` of the channel for releases:
+
+```toml
+[profile.services.track]
+type = 'dependency-track'
+url  = 'https://track.example.com'     # address of the API server
+
+[profile.channels.monitoring]
+type           = 'sbom'
+remote-service = 'track'
+permissions    = 'overwrite'           # refuse rbbuild --delete
+
+[profile.channels.release]
+# ...
+publish-also = ['monitoring']
+```
+
+The API key is set with `rbbconf -s service.track.credentials=<API key>`, or in CI with
+`RBB_CREDENTIALS=track:<API key>`.
+
+| Command | Effect | Permissions of the API key |
+|---------|--------|----------------------------|
+| `rbbuild --publish` | Uploads the SBOM after the package was published to the repositories, and before it is installed on hosts | `BOM_UPLOAD`, `PROJECT_CREATION_UPLOAD` |
+| `rbbuild --upload monitoring:lib-1.2 lib.cdx.json` | Uploads an SBOM that was not created by rbbuild, e.g., of a supplier | As above |
+| `promote -m release:monitoring app-1.2` | Uploads the SBOM of a package that is already published | As above, and `VIEW_PORTFOLIO` |
+| `pkq -l -C monitoring`, `pkq -l monitoring:app` | Lists the packages, versions, and details of a version | `VIEW_PORTFOLIO` |
+| Entry `monitoring:lib-1.2` in `deps` | Downloads the SBOM into the staging folder | `VIEW_PORTFOLIO` |
+| `rbbuild --delete monitoring:lib-1.2` | Deletes the version | `VIEW_PORTFOLIO`, `PORTFOLIO_MANAGEMENT_DELETE` |
+
+* An existing version is replaced by `rbbuild --publish` and `rbbuild --upload` if `permissions` is
+  `overwrite` or `delete`. With `upload`, it is an error, and the API key also needs
+  `VIEW_PORTFOLIO`.
+* The SBOM of a package contains the packages it depends on. For a product of several repositories,
+  publish a package that depends on the packages of all of them.
+
+For Dependency-Track:
+
+* An SBOM is the project `<package>` in the version `<version>`, or `<version>-<toolchain>`. It must
+  be in the format CycloneDX JSON.
+* rbbuild waits until the SBOM is processed, at most 10 minutes.
+* A downloaded SBOM is created from the database of Dependency-Track and not identical with the
+  uploaded file.
+* `rbbuild --delete` also deletes the history and the assessments of the version.
+* With [portfolio access control](https://dependencytrack.github.io/docs/next/concepts/access-control/), a new
+  project belongs to the first team of the account of the API key. The account needs a team.
 
 
 ## Google Drive

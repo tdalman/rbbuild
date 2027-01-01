@@ -15,11 +15,12 @@ The entries of channels and remote services are described in
   from the files of a version), `pypi` (a PyPI repository of Artifactory, or a
   package index, see [SPEC-6018](6000-channels.md)),
   `install` (see [install channels](../61-install-channels/6100-install-channels.md)),
+  `sbom` (see [SBOM channels](../63-sbom-channels/6300-sbom-channels.md)),
   or a type of a plugin. ([REQ-0601](../../requirements/06-deployment/0600-deployment.md), [REQ-0602](../../requirements/06-deployment/0600-deployment.md))
 * [SPEC-6002] A channel shall be stored in a remote service of the type
   `artifactory`, `s3` (also S3-compatible services), `google_drive`, `ssh`,
-  `local_file_service`, `pypi`, or a type that a plugin package registers. A plugin
-  type with the name of a built-in type shall replace it. ([REQ-0601](../../requirements/06-deployment/0600-deployment.md))
+  `local_file_service`, `pypi`, `dependency-track`, or a type that a plugin
+  package registers. A plugin type with the name of a built-in type shall replace it. ([REQ-0601](../../requirements/06-deployment/0600-deployment.md))
 * [SPEC-6003] The selected channel shall be, in this order: the channels of
   `-C` (also `-C a,b`), of `RBB_CHANNEL`, the channel whose `branch-pattern`
   matches the branch, or the default channel `settings.channel`. The branch

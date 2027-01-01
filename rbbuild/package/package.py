@@ -124,6 +124,8 @@ class Package:
         self._supplier: Supplier                     = None
         self._integration_type: IntegrationType      = None
         self.tools: List[Tool]                       = []
+        # Further data of the remote service, shown by pkq
+        self.details: Dict[str, str]                 = {}
 
 
     @property

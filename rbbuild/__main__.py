@@ -52,7 +52,7 @@ from rbbuild.package.metadata import Metadata
 
 from rbbuild.resolver.resolver import Resolver
 from rbbuild.service.ci.manager import CIManager
-from rbbuild.service.repository.manager import RepositoryManager, check_upload_permission
+from rbbuild.service.repository.manager import RepositoryManager, check_upload_permission, sbom_components
 from rbbuild.service.repository.package_index import index_files
 from rbbuild.service.repository.repository import VersionConflictError
 from rbbuild.service.utility import bump_conflict_version
@@ -539,10 +539,13 @@ class RBBuildMain:
 
 
     # Packages are published complete: all components go to each channel.
-    # Install channels skip the components that do not fit their method.
+    # Install channels skip the components that do not fit their method, and
+    # SBOM channels only get the SBOM.
     def _publish_to(self, channel: Channel):
         pkg = copy(self.mypkg)
         pkg.channel = channel
+        if channel.is_sbom is True:
+            pkg.components = sbom_components(pkg)
         for pkgman in self.build_tools():
             if hasattr(pkgman, 'publish'):
                 term.debug(f'Publishing ... ({type(pkgman).__name__})')
@@ -558,8 +561,8 @@ class RBBuildMain:
 
     # Publishes to the selected channel (-C, RBB_CHANNEL, branch-pattern or
     # the default channel) and its publish-also channels: repository channels
-    # first, as a version conflict there changes the version; package indexes
-    # and install channels next.
+    # first, as a version conflict there changes the version; package indexes,
+    # SBOM channels, and install channels next.
     @inject
     def publish(
         self,
@@ -569,6 +572,7 @@ class RBBuildMain:
         channel_factory: Callable[..., Channel] = Provide[Application.core.channel_factory],
         default_channel: str = Provide[Application.config.settings.default_channel],
         channels_config: dict = Provide[Application.config.profile.channels],
+        repoman: RepositoryManager = Provide[Application.service.repository.repoman],
     ):
         names = publish_channel_names(selection, default_channel, channels_config or {}, str(paths.source))
         term.debug('action', f'publish [{", ".join(names)}]')
@@ -576,12 +580,16 @@ class RBBuildMain:
         for channel in channels:
             check_upload_permission(channel)
         indexes = [c for c in channels if c.is_index is True]
-        repositories = [c for c in channels if not c.is_install and c.is_index is not True]
+        sboms = [c for c in channels if c.is_sbom is True]
+        repositories = [c for c in channels
+                        if not c.is_install and c.is_index is not True and c.is_sbom is not True]
         installs = [c for c in channels if c.is_install]
 
         self._load_pkg_for_publish(paths, manifest)
         for channel in indexes:
             self._check_index(channel)
+        for channel in sboms:
+            repoman.check_sbom_channel(channel)
         while True:
             try:
                 for channel in repositories:
@@ -599,7 +607,7 @@ class RBBuildMain:
                 self.package()
                 self._load_pkg_for_publish(paths, manifest)
 
-        for channel in [*indexes, *installs]:
+        for channel in [*indexes, *sboms, *installs]:
             self._publish_to(channel)
 
 

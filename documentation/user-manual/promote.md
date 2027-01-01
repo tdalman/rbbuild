@@ -144,6 +144,12 @@ If the destination is an [install channel](repository-services.md#install-channe
 (as with `--no-traverse`), `--all-packages` is refused, and an install channel
 cannot be a source channel.
 
+## Registering SBOMs
+
+If the destination is an [SBOM channel](repository-services.md#sbom-channels), *promote* uploads the
+SBOM of the package, e.g., `promote -m release:monitoring mywebapp-1.2.3`. Dependencies are not
+promoted, since the SBOM contains them. An SBOM channel can only be promoted into another one.
+
 ## Advanced package filtering
 
 To transfer all packages from a channel to another server, pass `--all-packages`

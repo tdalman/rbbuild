@@ -82,6 +82,9 @@ class StagingFolder:
 
         # Components already present at the current version need no action
         already_installed = set(installed_pkg.components) if (installed_pkg and not version_changed) else set()
+        # The SBOM of a version can be replaced
+        if pkg.channel and pkg.channel.is_sbom is True:
+            already_installed = set()
 
         for component in self.repoman.download(pkg):
             if component.name in skipped_components:

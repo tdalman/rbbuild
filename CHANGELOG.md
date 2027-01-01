@@ -17,6 +17,8 @@ SPDX-License-Identifier: MIT
 - Correct and complete the SBOM (#41)
   - `deps` entries such as `pkg:pypi/jinja2` download Python packages
   - `deps` entries can correct and add components of the SBOM
+- Manage SBOMs of packages with Dependency-Track (#43)
+  - Channels of the type `sbom` register the SBOMs of packages and suppliers
 
 
 # Version 6.1 (released 2026-12-31)

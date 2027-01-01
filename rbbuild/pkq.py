@@ -15,7 +15,7 @@ from dependency_injector.wiring import Provide, inject
 from pathlib import Path
 from typing import List, Optional
 
-from rbbuild.core.channel import Channel, check_readable
+from rbbuild.core.channel import Channel, check_readable, is_sbom_channel
 from rbbuild.core.runtime_settings import OperationMode, not_found_hint
 from rbbuild.core.toolchain import Toolchain
 from rbbuild import data_path
@@ -164,6 +164,8 @@ class PackageQueryMain:
                     term.info(f'  toolchain:  {label}')
                 if detail.url:
                     term.info(f'  url:        {term.cyan(detail.url)}')
+                for key, value in detail.details.items():
+                    term.info(f'  {key + ":":<11} {value}')
                 if detail.git_repo:
                     term.info(f'  git repo:   {detail.git_repo}')
                 if detail.git_hash:
@@ -185,7 +187,13 @@ class PackageQueryMain:
         query_service: Query = Provide[Application.query.query],
         channel: Channel = Provide[Application.core.channel],
         toolchain: Toolchain = Provide[Application.core.toolchain],
+        selection: Optional[str] = Provide[Application.config.settings.channel],
+        channels_config: dict = Provide[Application.config.profile.channels],
     ):
+        # Dependencies are never searched in an SBOM channel, but it can be listed
+        if isinstance(selection, str) and is_sbom_channel(channels_config or {}, selection):
+            channel = deps_parser.channel_factory(name=selection, for_dependencies=False)
+
         try:
             max_query_items = int(max_query_items)
         except ValueError:
@@ -437,16 +445,20 @@ class PackageQueryMain:
             raise RuntimeError('One or more parent packages could not be found')
 
 
-    # Install channels and package indexes are sinks: they cannot be queried
+    # Install channels and package indexes cannot be queried, and SBOM channels
+    # can only be listed
     @inject
     def _check_selected_channels(
         self,
+        is_list: bool,
         selection: Optional[str] = Provide[Application.config.settings.channel],
         channels_config: dict = Provide[Application.config.profile.channels],
     ):
         for name in (selection or '').split(','):
             if name.strip():
                 check_readable(name.strip(), channels_config or {}, 'pkq')
+                if not is_list and is_sbom_channel(channels_config or {}, name.strip()):
+                    raise SyntaxError(f'Channel {name.strip()} is an SBOM channel: use pkq --list')
 
 
     def main(
@@ -459,7 +471,7 @@ class PackageQueryMain:
             term.info(__version__)
             return
 
-        self._check_selected_channels()
+        self._check_selected_channels(is_list=bool(args.list))
 
         changes_range = None
 

@@ -319,6 +319,9 @@ class DepsParser:
             chname = attrs.pop('channel')
             if chname:
                 pkg.channel = self.channel_factory(name=chname, for_dependencies=False)
+                # The users of a package do not need the SBOMs that it reads
+                if pkg.channel.is_sbom is True and not {'traverse', 'no_traverse'} & attrs.keys():
+                    attrs['traverse'] = False
                 if pkg.channel.is_install:
                     raise SyntaxError(f'Channel {chname} of {pkg.name} is an install channel and cannot be read')
                 from_index = bool(pkg.purl) and pkg.purl.type == 'pypi'

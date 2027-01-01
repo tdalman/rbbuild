@@ -6,6 +6,7 @@
 from dependency_injector import containers, providers
 
 from .artifactory import Artifactory
+from .dependency_track import DependencyTrack
 from .google_drive import GoogleDrive
 from .local_file_storage import LocalFileStorage, LocalFileService
 from .manager import RepositoryManager
@@ -83,6 +84,14 @@ class RepositoryContainer(containers.DeclarativeContainer):
         op_mode     = config.op_mode,
     )
 
+    dependency_track = providers.Factory(
+        DependencyTrack,
+        manifest    = package.manifest,
+        temp_folder = core.temp_folder,
+        op_mode     = config.op_mode,
+        toolchains  = config.profile.toolchains,
+    )
+
     index_listings = providers.Singleton(dict)
 
     package_index = providers.Factory(
@@ -113,6 +122,7 @@ class RepositoryContainer(containers.DeclarativeContainer):
             'ssh':                ssh.provider,
             'google_drive':       google_drive.provider,
             'pypi':               package_index.provider,
+            'dependency-track':   dependency_track.provider,
             'url':                url.provider,
             **_plugin_providers(config, core, package),
         },
