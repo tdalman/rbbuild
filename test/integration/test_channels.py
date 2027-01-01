@@ -376,6 +376,38 @@ def test_install_channel_cannot_be_read(channels, pkq_empty, promote_empty):
         promote_empty.run(['-m', 'web:rel', f'rel:site-{version}'])
 
 
+# The prefix of a package takes precedence over the selected channel
+@pytest.mark.trace('SPEC-2002', 'SPEC-2401', 'SPEC-2402', 'SPEC-2403')
+@pytest.mark.parametrize('options', [[], ['-C', 'mirror'], ['-C', 'feature']])
+def test_channel_prefix_with_selected_channel(channels, pkq_empty, options):
+    previous = channels.package('--publish', '-C', 'rel')
+    version = channels.package('--publish', '-C', 'rel')
+    other = channels.package('--publish', '-C', 'feature')
+    for args in (['-l', 'rel:site'], ['-l', f'rel:site-{version}'],
+                 ['--tree', f'rel:site-{version}'],
+                 [f'rel:site-{previous}..{version}']):
+        pkq_empty.run([*options, *args])
+        console = pkq_empty.read_console()
+        assert version in console and other not in console
+
+    pkq_empty.run(['-C', 'feature', '-l', 'site', 'rel:site'])
+    lines = pkq_empty.read_console().splitlines()
+    assert [line for line in lines if line.startswith('[*]')] == [
+        f'[*] site-{other}', f'[*] site-{version}',
+        f'[*] site-{previous}']
+
+
+@pytest.mark.trace('SPEC-2002', 'SPEC-6014', 'SPEC-6015')
+def test_change_channel_of_prefix(channels):
+    rbbuild = channels.rbbuild
+    (rbbuild.workdir / 'notes.txt').write_text('notes')
+    rbbuild.run(['-C', 'rel', '--upload', 'files:notes-1.0', 'notes.txt'])
+    assert channels.versions('files', 'notes') == ['1.0']
+    assert channels.versions('rel', 'notes') == []
+    rbbuild.run(['-C', 'rel', '--delete', 'files:notes-1.0'])
+    assert channels.versions('files', 'notes') == []
+
+
 @pytest.mark.trace('SPEC-6014')
 def test_upload_files_to_plain_channel(channels):
     rbbuild = channels.rbbuild

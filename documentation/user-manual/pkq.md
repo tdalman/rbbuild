@@ -44,6 +44,13 @@ be overridden as shown below:
 pkq --list --channel rbbuild-test
 ```
 
+A package can name its channel as prefix, which takes precedence over `--channel`. Here, `boost` is
+searched in `rbbuild-release`, and `zlib` in `rbbuild-test`:
+
+```
+pkq --list --channel rbbuild-test rbbuild-release:boost zlib
+```
+
 ## Mode 2: list all versions of a package
 
 To identify available versions of packages, package deps specifiers can

@@ -264,3 +264,13 @@ SPDX-License-Identifier: MIT
     final and chosen by the user.
   * An index cannot be a target of `promote`: it has no manifests that show
     which versions exist.
+
+
+## Channel prefix and selected channel
+
+* Tickets: [#43](https://github.com/boschglobal/rbbuild/issues/43)
+* Specification: [SPEC-2002](../../specification/20-declaration/2000-declaration.md)
+* Why: `pkq -l rel:site` searched the default channel, although the prefix names
+  the channel.
+* How: the repository manager prefers the channel of the package for all
+  searches. A selected channel is only the default for packages without prefix.

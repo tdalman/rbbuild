@@ -145,7 +145,7 @@ class RepositoryManager:
         *,
         pkg: Package = None,
         deps_item: str = None,     # alternate mode, parse deps item to create pkg
-        channel: Channel = None,   # determine service. Order: channel, pkg.channel, default
+        channel: Channel = None,   # determine service. Order: pkg.channel, channel, default
     ) -> Iterator[Package]:
         pkg = self._resolve_pkg(pkg, deps_item)
         channel = self._resolve_channel(pkg, channel)
@@ -207,13 +207,7 @@ class RepositoryManager:
 
 
     def _resolve_channel(self, pkg: Package, channel: Channel) -> Channel:
-        if not channel:
-            channel = pkg.channel
-
-        if not channel:
-            channel = self.selected_channel
-
-        return channel
+        return pkg.channel or channel or self.selected_channel
 
 
     # Shared by search() and search_versions(). Order is important here: in

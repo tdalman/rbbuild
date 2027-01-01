@@ -14,8 +14,12 @@ The entries and their flags are described in
   `[<channel>:]<pkg>[-<version>|@<version>|@] [<flag> ...]`, as a PackageURL,
   or as a URL. The version shall be exact or a PEP 508 constraint; without a
   version, the latest version shall be selected. ([REQ-0201](../../requirements/02-dependencies/0200-dependencies.md))
-* [SPEC-2002] A package without channel shall be searched in the selected
-  channel and the repositories it redirects to. ([REQ-0201](../../requirements/02-dependencies/0200-dependencies.md))
+* [SPEC-2002] A package with a channel as prefix shall be searched in this
+  channel, also if another channel is selected, e.g., with `-C`. A package
+  without prefix shall be searched in the selected channel and the repositories
+  it redirects to. This shall also hold for the packages given to `pkq`,
+  `rbbuild --upload`, and `rbbuild --delete`.
+  ([REQ-0201](../../requirements/02-dependencies/0200-dependencies.md))
 * [SPEC-2003] A URL shall be downloaded as a package, with name, version,
   and suffix taken from the file name unless given as flags. ([REQ-0201](../../requirements/02-dependencies/0200-dependencies.md))
 * [SPEC-2004] `components` and `suffix` shall select the components and

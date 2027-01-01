@@ -117,6 +117,8 @@ the order listed below:
 * **upload** (`rbbuild --upload`): like publish, but used to upload non-rbbuild files
 * **delete** (`rbbuild --delete`): delete a file from a channel
 
+A channel given as prefix of the package takes precedence over `-C`.
+
 For CMake/pypa/npm-based packages, a version-conflict retry repackages using
 the bumped (5-digit) version, but component filenames and any version baked
 into generated C/C++ headers still show the original 4-digit version. This
