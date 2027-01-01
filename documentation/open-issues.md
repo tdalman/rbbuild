@@ -12,7 +12,7 @@ issue. A resolved entry is removed here. If it needed a decision, the decision
 is recorded in [implementation](implementation/0000-implementation.md) with the
 identifier of the entry. Numbers are never reused.
 
-Next number: OI-011
+Next number: OI-012
 
 
 ## OI-001: `--ignore-errors` of pkq and rbbconf has no effect
@@ -86,3 +86,13 @@ Next number: OI-011
 * If another version of an archive is installed, the files of the old version
   are removed, but its folders stay: `StagingFolder._uninstall_archive` compares
   a list with `0`, which is never true.
+
+
+## OI-011: The SBOM names indirect dependencies of a dependency as direct
+
+* Affects: [SPEC-5203](specification/52-sbom/5200-sbom.md)
+* If `app` depends on `lib`, and `lib` on `sub`, the SBOM of `app` is correct.
+  The SBOM of a package that depends on `app` names `sub` as a direct dependency
+  of `app`, in addition to `lib`. No component is missing.
+* The direct dependencies are only determined for the package itself, not for
+  the packages it depends on.

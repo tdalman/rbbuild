@@ -852,6 +852,47 @@ def test_sbom(store, cdx_1_6):
     assert sbom['compositions'][0]['aggregate'] == 'complete'
 
 
+# Names of the components of the SBOM, and of their dependencies
+def _sbom_tree(store, name: str) -> dict:
+    path = next((store.root / 'store').rglob(f'{name}-1.0.0.1-sbom.cdx.json'))
+    sbom = json.loads(path.read_text())
+    names = {c['bom-ref']: c['name'] for c in sbom['components']}
+    return {names[d['ref']]: {names[ref] for ref in d.get('dependsOn', [])}
+            for d in sbom['dependencies'] if d['ref'] in names}
+
+
+@pytest.mark.trace('SPEC-5206')
+def test_sbom_of_indirect_dependencies(store):
+    for name in 'xyz':
+        store.publish(name, '1.0.0.1')
+    store.publish('a', '1.0.0.1', deps=['x'])
+    store.publish('b', '1.0.0.1', deps=['y'])
+    store.publish('c', '1.0.0.1', deps=['z'])
+    store.publish('app', '1.0.0.1', deps=['a', 'b build_only', 'c traverse=0'])
+
+    tree = {'a': {'x'}, 'x': set(), 'b': {'y'}, 'y': set(), 'c': set()}
+    assert _sbom_tree(store, 'app') == tree
+
+    store.publish('suite', '1.0.0.1', deps=['app'])
+    suite = _sbom_tree(store, 'suite')
+    assert suite.pop('app') >= {'a', 'b', 'c'}
+    assert suite == tree
+
+
+@pytest.mark.trace('SPEC-5207')
+def test_sbom_of_product(store):
+    store.publish('shared', '1.0.0.1')
+    store.publish('tls', '1.0.0.1')
+    store.publish('server', '1.0.0.1', deps=['shared', 'tls'])
+    store.publish('client', '1.0.0.1', deps=[
+        'shared', 'pkg:npm/vue@3.5.0 package_install_action=metadata-only'])
+    store.publish('product', '1.0.0.1', deps=['server', 'client'])
+
+    assert _sbom_tree(store, 'product') == {
+        'server': {'shared', 'tls'}, 'client': {'shared', 'vue'},
+        'shared': set(), 'tls': set(), 'vue': set()}
+
+
 @pytest.mark.trace('SPEC-5104')
 def test_licenses(store):
     _build_app(store)
