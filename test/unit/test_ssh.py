@@ -413,7 +413,9 @@ def test_delete(tmp_path):
     svc.upload_component('mypkg', '1.0', _component(tmp_path))
     assert svc.delete('mypkg', '1.0') is True
     assert not _remote_file(tmp_path, 'mypkg', '1.0').exists()
-    assert svc.delete('mypkg', '1.0') is False
+    with patch('rbbuild.service.repository.ssh.term.info') as info:
+        assert svc.delete('mypkg', '1.0') is False
+    info.assert_not_called()
 
 
 @posix_only

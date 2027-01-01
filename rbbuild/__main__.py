@@ -679,8 +679,7 @@ class RBBuildMain:
             # Only delete the first item
             break
         else:
-            if op_mode.offline:
-                raise LookupError(f'Could not find package {target}{not_found_hint(op_mode)}')
+            raise LookupError(f'Could not find package {target}{not_found_hint(op_mode)}')
 
 
     @inject

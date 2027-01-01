@@ -508,7 +508,8 @@ class RepositoryManager:
 
         service = self.service(pkg.channel)
         self._check_connection(service)
-        service.delete(name=pkg.name, version=pkg.version)
+        if service.delete(name=pkg.name, version=pkg.version) is False:
+            raise LookupError(f'{pkg.name}-{pkg.version} not found in {pkg.channel.name}')
 
 
     # Copy pkg from pkg.channel to destination_channel.

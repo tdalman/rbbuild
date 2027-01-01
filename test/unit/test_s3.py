@@ -7,7 +7,7 @@ import hashlib
 import json
 
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
@@ -362,7 +362,9 @@ def test_delete_removes_all_objects_of_version(tmp_path, requests_mock):
 def test_delete_of_missing_version_returns_false(tmp_path, requests_mock):
     requests_mock.get(f'{_BASE}/bkt', text=_listing())
 
-    assert _make_s3(tmp_path).delete('pkg', '1.0') is False
+    with patch('rbbuild.service.repository.s3.term.info') as info:
+        assert _make_s3(tmp_path).delete('pkg', '1.0') is False
+    info.assert_not_called()
 
 
 def test_resource_url(tmp_path):

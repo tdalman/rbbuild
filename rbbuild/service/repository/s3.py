@@ -355,6 +355,8 @@ class S3(Repository):
     ) -> bool:
         prefix = self._key(name, version) + '/'
         keys, _ = self._list(prefix)
+        if not keys:
+            return False
         for key in keys:
             resp = self.session.delete(
                 self._object_url(self.channel.repository, key),
@@ -365,4 +367,4 @@ class S3(Repository):
 
         url = self._object_url(self.channel.repository, self._key(name, version))
         term.info(f'[{term.green("*")}] Deleted {term.cyan(url)}')
-        return bool(keys)
+        return True

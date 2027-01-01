@@ -312,5 +312,7 @@ class SSH(Repository):
         lines = self.client.run_lines(
             f'if [ -d {shlex.quote(path)} ]; then rm -rf {shlex.quote(path)} && echo deleted; fi'
         )
+        if lines != ['deleted']:
+            return False
         term.info(f'[{term.green("*")}] Deleted {term.cyan(self._url(name, version))}')
-        return lines == ['deleted']
+        return True

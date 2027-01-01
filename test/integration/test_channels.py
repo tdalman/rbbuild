@@ -429,6 +429,15 @@ def test_delete(channels):
         channels.rbbuild.run(['--delete', f'upload:site-{version}'])
 
 
+@pytest.mark.trace('SPEC-6015')
+@pytest.mark.parametrize('package', ['rel:site-9.9', 'rel:other-1.0', 'rel:other'])
+def test_delete_missing_version(channels, package):
+    version = channels.package('--publish', '-C', 'rel')
+    with pytest.raises(LookupError, match=package.removeprefix('rel:')):
+        channels.rbbuild.run(['--delete', package])
+    assert channels.versions('rel') == [version]
+
+
 @pytest.mark.trace('SPEC-6016', 'SPEC-6110')
 def test_publish_dry_run(channels):
     channels.package('-n', '--publish')

@@ -209,11 +209,9 @@ class DependencyTrack(Repository):
     # Deletes the version for all toolchains, like other repositories
     def delete(self, name: str, version: str) -> bool:
         projects = [p for p in self._projects(name) if self._split_version(p)[0] == version]
-        if not projects:
-            raise LookupError(f'{name}-{version} not found in {self.channel.name}')
         for project in projects:
             self._request('DELETE', f'project/{project["uuid"]}', 'PORTFOLIO_MANAGEMENT_DELETE')
-        return True
+        return bool(projects)
 
 
     def upload_sboms(self, pkg: Package, components: List[Component]) -> Iterator[Component]:
