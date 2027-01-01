@@ -12,6 +12,11 @@ import zipfile
 
 from pathlib import Path
 
+from packaging.licenses import (
+    InvalidLicenseExpression,
+    canonicalize_license_expression,
+)
+
 from rbbuild.buildsystem._license_map import PYTHON_CLASSIFIER_LICENSE_MAP
 from rbbuild.package.license import License
 from rbbuild.package.package import Package
@@ -59,6 +64,13 @@ def read_metadata(path: Path) -> dict:
     return parse_metadata(content.decode('utf-8', 'replace')) if content else None
 
 
+def _license(text: str) -> License:
+    try:
+        return License(id=canonicalize_license_expression(text))
+    except InvalidLicenseExpression:
+        return License(name=text)
+
+
 # Sets the licenses and the copyright of a package
 def apply_metadata(pkg: Package, item: dict):
     # 1. Prefer classifiers that resolve to a known SPDX ID (non-None entries).
@@ -68,7 +80,7 @@ def apply_metadata(pkg: Package, item: dict):
         if classifier in PYTHON_CLASSIFIER_LICENSE_MAP:
             lic_id = PYTHON_CLASSIFIER_LICENSE_MAP[classifier]
             if lic_id:
-                spdx_licenses.append(License(id=lic_id))
+                spdx_licenses.append(_license(lic_id))
             else:
                 unknown_classifier_licenses.append(License(name=classifier))
 

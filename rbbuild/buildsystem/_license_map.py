@@ -4,9 +4,10 @@
 # SPDX-License-Identifier: MIT
 
 # Mapping from PyPI classifier strings to SPDX identifiers.
-# None means the classifier has no unambiguous SPDX mapping.
+# None means the classifier has no unambiguous SPDX mapping. Other values that
+# are no identifiers, e.g., GPL, are names of licenses.
 PYTHON_CLASSIFIER_LICENSE_MAP = {
-    'License :: Aladdin Free Public License (AFPL)': 'AFPL',
+    'License :: Aladdin Free Public License (AFPL)': 'Aladdin',
     'License :: CC0 1.0 Universal (CC0 1.0) Public Domain Dedication': 'CC0-1.0',
     'License :: CeCILL-B Free Software License Agreement (CECILL-B)': 'CECILL-B',
     'License :: CeCILL-C Free Software License Agreement (CECILL-C)': 'CECILL-C',
@@ -30,7 +31,7 @@ PYTHON_CLASSIFIER_LICENSE_MAP = {
     'License :: OSI Approved :: BSD License': None,             # unclear mapping
     'License :: OSI Approved :: Blue Oak Model License (BlueOak-1.0.0)': 'BlueOak-1.0.0',
     'License :: OSI Approved :: Boost Software License 1.0 (BSL-1.0)': 'BSL-1.0',
-    'License :: OSI Approved :: CEA CNRS Inria Logiciel Libre License, version 2.1 (CeCILL-2.1)': 'CeCILL-2.1',
+    'License :: OSI Approved :: CEA CNRS Inria Logiciel Libre License, version 2.1 (CeCILL-2.1)': 'CECILL-2.1',
     'License :: OSI Approved :: CMU License (MIT-CMU)': 'MIT-CMU',
     'License :: OSI Approved :: Common Development and Distribution License 1.0 (CDDL-1.0)': 'CDDL-1.0',
     'License :: OSI Approved :: Common Public License': None,
@@ -56,7 +57,7 @@ PYTHON_CLASSIFIER_LICENSE_MAP = {
     'License :: OSI Approved :: GNU Library or Lesser General Public License (LGPL)': None,
     'License :: OSI Approved :: Historical Permission Notice and Disclaimer (HPND)': 'HPND',
     'License :: OSI Approved :: IBM Public License': None,
-    'License :: OSI Approved :: ISC License (ISCL)': 'ISCL',
+    'License :: OSI Approved :: ISC License (ISCL)': 'ISC',
     'License :: OSI Approved :: Intel Open Source License': None,
     'License :: OSI Approved :: Jabber Open Source License': None,
     'License :: OSI Approved :: MIT License': 'MIT',
@@ -76,7 +77,7 @@ PYTHON_CLASSIFIER_LICENSE_MAP = {
     'License :: OSI Approved :: PostgreSQL License': 'PostgreSQL',
     'License :: OSI Approved :: Python License (CNRI Python License)': 'CNRI-Python',
     'License :: OSI Approved :: Python Software Foundation License': 'PSF-2.0',
-    'License :: OSI Approved :: Qt Public License (QPL)': 'QPL',
+    'License :: OSI Approved :: Qt Public License (QPL)': 'QPL-1.0',
     'License :: OSI Approved :: Ricoh Source Code Public License': None,
     'License :: OSI Approved :: SIL Open Font License 1.1 (OFL-1.1)': 'OFL-1.1',
     'License :: OSI Approved :: Sleepycat License': 'Sleepycat',

@@ -9,7 +9,9 @@ import pytest
 from cyclonedx.schema import OutputFormat, SchemaVersion
 from cyclonedx.validation import make_schemabased_validator
 
+from rbbuild.buildsystem._license_map import PYTHON_CLASSIFIER_LICENSE_MAP
 from rbbuild.package.package import Package
+from rbbuild.package.python_metadata import apply_metadata
 from rbbuild.package.sbom import SBOM, SBOMFormat
 
 # Unit tests for rbbuild.package.sbom — SBOM class.
@@ -444,3 +446,33 @@ def test_sbom_external_references(simple_manifest):
         {'type': 'vcs', 'url': 'https://example.com/testpkg.git', 'comment': 'hash abc123, branch main'},
         {'type': 'build-meta', 'url': 'https://ci.example.com/job/1'},
     ]
+
+
+# An invalid identifier makes the whole SBOM invalid
+@pytest.mark.trace('SPEC-5201', 'SPEC-5202')
+@pytest.mark.parametrize('classifier', PYTHON_CLASSIFIER_LICENSE_MAP)
+def test_licenses_of_classifiers(classifier):
+    pkg = Package(name='lib', version='1.0')
+    apply_metadata(pkg, {'classifiers': [classifier]})
+    licenses = [lic.to_dict() for lic in pkg.licenses]
+    assert licenses
+    _assert_cdx_valid({
+        'bomFormat': 'CycloneDX', 'specVersion': '1.6', 'version': 1,
+        'components': [
+            {'type': 'library', 'name': 'lib', 'licenses': licenses}]})
+
+
+@pytest.mark.trace('SPEC-5202')
+@pytest.mark.parametrize('classifier, expected', [
+    ('ISC License (ISCL)', {'id': 'ISC'}),
+    ('Qt Public License (QPL)', {'id': 'QPL-1.0'}),
+    # The version is unknown, so there is no identifier
+    ('GNU General Public License (GPL)', {'name': 'GPL'}),
+])
+def test_license_besides_others(classifier, expected):
+    pkg = Package(name='lib', version='1.0')
+    apply_metadata(pkg, {'classifiers': [
+        'License :: OSI Approved :: MIT License',
+        f'License :: OSI Approved :: {classifier}']})
+    licenses = [lic.to_dict()['license'] for lic in pkg.licenses]
+    assert sorted(licenses, key=str) == sorted([{'id': 'MIT'}, expected], key=str)
