@@ -185,10 +185,8 @@ class Track:
                 'detail': 'Access to the requested project is forbidden'}
 
 
+    # The project is created before the SBOM is checked
     def _upload(self, request, context):
-        if self.refusal:
-            context.status_code = 400
-            return self.refusal
         head = f'Content-Type: {request.headers["Content-Type"]}\r\n\r\n'
         form = email.message_from_bytes(head.encode() + request.body)
         fields = {
@@ -201,6 +199,12 @@ class Track:
         if key not in self.projects and fields.get('autoCreate') != 'true':
             context.status_code = 404
             return None
+        if self.refusal:
+            if key not in self.projects:
+                self.add(*key)
+                del self.projects[key]['lastBomImport']
+            context.status_code = 400
+            return self.refusal
         self.uploads.append(fields)
         self.add(*key, fields['bom'])
         return {'token': str(uuid.uuid4())}
@@ -638,6 +642,30 @@ def test_delete(site):
 
     site.rbbuild.run(['--delete', 'monitoring:lib-1.2'])
     assert list(site.track.projects) == [('lib', '1.3')]
+
+
+# Dependency-Track keeps the project of a refused SBOM
+@pytest.mark.trace('SPEC-6201', 'SPEC-6307', 'SPEC-6311', 'SPEC-6313')
+def test_refused_sbom_does_not_exist(site, pkq_empty, promote_empty):
+    version = site.publish('dev')
+    site.track.refusal = {'status': 400, 'title': 'The uploaded BOM is invalid'}
+    promote = ['-m', 'dev:upload-only', f'dev:site-{version}']
+    with pytest.raises(Exception, match='The uploaded BOM is invalid'):
+        promote_empty.run(promote)
+    assert ('site', version) in site.track.projects
+
+    pkq_empty.run(['-l', '-C', 'monitoring'])
+    assert 'site' not in pkq_empty.read_console()
+    for package in ('site', f'site-{version}'):
+        with pytest.raises(Exception, match='could not be processed'):
+            pkq_empty.run(['-l', f'monitoring:{package}'])
+
+    site.track.refusal = None
+    promote_empty.run(promote)
+    assert len(site.track.uploads) == 1
+    site.track.projects['site', version].pop('lastBomImport')
+    site.rbbuild.run(['--delete', f'monitoring:site-{version}'])
+    assert site.track.projects == {}
 
 
 # API key

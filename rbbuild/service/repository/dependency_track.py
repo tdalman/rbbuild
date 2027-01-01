@@ -132,6 +132,12 @@ class DependencyTrack(Repository):
             page += 1
 
 
+    # Dependency-Track creates a project before it checks the SBOM, and keeps
+    # it without SBOM if the check fails
+    def _projects_with_sbom(self, name: str = None) -> Iterator[dict]:
+        return (p for p in self._projects(name) if p.get('lastBomImport'))
+
+
     # Splits the version of a project into version and toolchain
     def _split_version(self, project: dict) -> tuple:
         version = project.get('version') or ''
@@ -143,7 +149,7 @@ class DependencyTrack(Repository):
 
     def _project(self, pkg: Package) -> dict:
         version = self._project_version(pkg)
-        return next((p for p in self._projects(pkg.name)
+        return next((p for p in self._projects_with_sbom(pkg.name)
                      if p.get('version') == version), None)
 
 
@@ -157,17 +163,18 @@ class DependencyTrack(Repository):
 
 
     def list_package_names(self, pattern: str = None) -> Iterator[str]:
-        yield from sorted({project['name'] for project in self._projects()})
+        yield from sorted({project['name'] for project in self._projects_with_sbom()})
 
 
     def get_versions(self, name: str) -> List[str]:
-        return [self._split_version(project)[0] for project in self._projects(name)]
+        return [self._split_version(project)[0]
+                for project in self._projects_with_sbom(name)]
 
 
     # Projects have no manifest: the names tell which versions exist
     def list_manifest_names(self, name: str, version: str) -> List[str]:
         return [f'{name}-{project["version"]}-manifest.json'
-                for project in self._projects(name)
+                for project in self._projects_with_sbom(name)
                 if self._split_version(project)[0] == version]
 
 
@@ -180,9 +187,8 @@ class DependencyTrack(Repository):
             name='sbom', suffix='json',
             filename=f'{pkg.name}-{project["version"]}-sbom.cdx.json')]
         found.url = f'{self.api_url}/project/{project["uuid"]}'
-        if project.get('lastBomImport'):
-            uploaded = datetime.fromtimestamp(project['lastBomImport'] / 1000, timezone.utc)
-            found.details['uploaded'] = f'{uploaded:%Y-%m-%d %H:%M} UTC'
+        uploaded = datetime.fromtimestamp(project['lastBomImport'] / 1000, timezone.utc)
+        found.details['uploaded'] = f'{uploaded:%Y-%m-%d %H:%M} UTC'
         return found
 
 
