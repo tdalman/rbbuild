@@ -12,7 +12,7 @@ issue. A resolved entry is removed here. If it needed a decision, the decision
 is recorded in [implementation](implementation/0000-implementation.md) with the
 identifier of the entry. Numbers are never reused.
 
-Next number: OI-012
+Next number: OI-013
 
 
 ## OI-001: `--ignore-errors` of pkq and rbbconf has no effect
@@ -96,3 +96,15 @@ Next number: OI-012
   of `app`, in addition to `lib`. No component is missing.
 * The direct dependencies are only determined for the package itself, not for
   the packages it depends on.
+
+
+## OI-012: `promote --force` does not replace existing versions
+
+* Affects: [SPEC-6201](specification/62-promote/6200-promote.md)
+* `promote` accepts `-f`, but always skips a version that exists in the
+  destination, also in SBOM channels.
+* Agreed, but postponed: with `-f`, `promote` also
+  promotes versions that exist in the destination, including the dependencies,
+  and replaces their files. This holds for all channels. The destination needs
+  the permission `overwrite` or `delete`, else it is an error.
+* Then, `overwrite` and `upload` also differ for normal channels.
